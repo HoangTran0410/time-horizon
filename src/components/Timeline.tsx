@@ -17,6 +17,7 @@ import {
   TimelineLayoutMode,
 } from "../constants/types";
 import {
+  BIG_BANG_YEAR,
   CAMERA_FIT_PADDING,
   GOOGLE_CLIENT_ID,
   MAX_ZOOM,
@@ -49,6 +50,7 @@ import {
   createSpatialAnchorFromViewport,
   createLocalDateStamp,
   createNewTimelineEvent,
+  getEventTimelineRange,
   getEventTimelineYear,
   stripRuntimeEventIds,
 } from "../helpers";
@@ -262,6 +264,10 @@ export const Timeline = ({
 
   // Store actions — call directly, no need to route through hook
   const addVisibleCollection = useStore((s) => s.addVisibleCollection);
+  const requestCollectionFocus = useStore((s) => s.requestCollectionFocus);
+  const pendingCollectionFocusId = useStore(
+    (s) => s.pendingCollectionFocusId,
+  );
   const setSyncConnectionStatus = useStore((s) => s.setSyncConnectionStatus);
   const completeSyncOnboarding = useStore((s) => s.completeSyncOnboarding);
   const markSyncSuccess = useStore((s) => s.markSyncSuccess);
@@ -810,6 +816,9 @@ export const Timeline = ({
     if (collectionVisibilityNonce === lastAutoFitNonceRef.current) return;
     lastAutoFitNonceRef.current = collectionVisibilityNonce;
     if (isApplyingSharedUrlRef.current) return;
+    // Opening a specific collection frames that collection (effect below),
+    // not every visible layer.
+    if (useStore.getState().pendingCollectionFocusId) return;
 
     // Defer to next frame so events have finished rendering first
     const frame = requestAnimationFrame(() =>
@@ -819,6 +828,40 @@ export const Timeline = ({
       window.cancelAnimationFrame(frame);
     };
   }, [collectionVisibilityNonce]);
+
+  // Frame the collection the user just opened. Waits until its events are
+  // loaded and it is visible; the request is consumed once fitted, so it also
+  // lands when the collection was ready before this view mounted.
+  const handleAutoFitRangeRef = useRef(handleAutoFitRange);
+  useEffect(() => {
+    handleAutoFitRangeRef.current = handleAutoFitRange;
+  }, [handleAutoFitRange]);
+  useEffect(() => {
+    if (!pendingCollectionFocusId) return;
+    if (!hasBootstrappedRef.current) return;
+    if (!visibleCollectionIds.includes(pendingCollectionFocusId)) return;
+    const events = collectionEventsById[pendingCollectionFocusId];
+    if (!events) return;
+
+    let startYear = Infinity;
+    let endYear = -Infinity;
+    for (const event of events) {
+      const range = getEventTimelineRange(event);
+      if (range.endYear < BIG_BANG_YEAR) continue;
+      startYear = Math.min(startYear, range.startYear);
+      endYear = Math.max(endYear, range.endYear);
+    }
+
+    const frame = requestAnimationFrame(() => {
+      useStore.getState().clearCollectionFocusRequest();
+      if (Number.isFinite(startYear) && Number.isFinite(endYear)) {
+        handleAutoFitRangeRef.current({ startYear, endYear });
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [pendingCollectionFocusId, visibleCollectionIds, collectionEventsById]);
 
   const downloadedCollectionIds = useMemo(
     () => Object.keys(collectionEventsById),
@@ -1137,6 +1180,7 @@ export const Timeline = ({
   const handleImportEventsToCollection = (targetCollectionId: string) => {
     if (!pendingImportEvents) return;
     addEvents(pendingImportEvents, targetCollectionId);
+    requestCollectionFocus(targetCollectionId);
     addVisibleCollection(targetCollectionId);
     setPendingImportEvents(null);
     setPendingImportDialog(false);
@@ -1149,6 +1193,7 @@ export const Timeline = ({
     if (!pendingImportEvents) return;
     const nextCollection = createCollection(collection);
     addEvents(pendingImportEvents, nextCollection.id);
+    requestCollectionFocus(nextCollection.id);
     addVisibleCollection(nextCollection.id);
     closeCollectionCreator();
     setPendingImportEvents(null);

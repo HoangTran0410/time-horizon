@@ -164,6 +164,7 @@ export const useStore = create<TimelineStoreState>()(
           syncAccessTokenExpiry: null,
           visibleCollectionIds: [],
           collectionVisibilityNonce: 0,
+          pendingCollectionFocusId: null,
           downloadingCollectionIds: [],
           collectionColorPreferences: {},
           selectedEventId: null,
@@ -533,6 +534,10 @@ export const useStore = create<TimelineStoreState>()(
                 state.collectionVisibilityNonce += 1;
               }),
             ),
+          requestCollectionFocus: (collectionId) =>
+            set({ pendingCollectionFocusId: collectionId }),
+          clearCollectionFocusRequest: () =>
+            set({ pendingCollectionFocusId: null }),
           importCollections: (collections) => {
             const currentState = get();
             const existingCollections = [

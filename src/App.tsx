@@ -207,6 +207,7 @@ export default function App() {
     void state.downloadCollection(collectionId).then((ok) => {
       const next = useStore.getState();
       if (ok) {
+        next.requestCollectionFocus(collectionId);
         next.setCollectionVisibility(collectionId, true);
         return;
       }

@@ -56,6 +56,12 @@ export type TimelineStoreState = {
    * being reassembled". Session-only: never persisted.
    */
   collectionVisibilityNonce: number;
+  /**
+   * One-shot request to frame a single collection, set when the user opens
+   * one (landing card, Explore download, import) and cleared by the timeline
+   * once it has fitted the camera to it. Session-only: never persisted.
+   */
+  pendingCollectionFocusId: string | null;
   downloadingCollectionIds: string[];
   collectionColorPreferences: Record<string, string>;
   selectedEventId: string | null;
@@ -140,6 +146,8 @@ export type TimelineStoreState = {
   /** Re-sync / re-download a catalog collection by ID */
   syncCollection: (collectionId: string) => Promise<void>;
   setCollectionVisibility: (collectionId: string, visible: boolean) => void;
+  requestCollectionFocus: (collectionId: string) => void;
+  clearCollectionFocusRequest: () => void;
   importCollections: (collections: ImportedCollectionInput[]) => {
     importedCollectionIds: string[];
   };

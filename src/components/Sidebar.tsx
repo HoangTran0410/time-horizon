@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Event, EventCollectionMeta, MediaFilter } from "../constants/types";
 import {
   ArrowLeft,
@@ -133,6 +139,16 @@ const SidebarView: React.FC<SidebarProps> = ({
   );
   // Store actions
   const downloadCollection = useStore((s) => s.downloadCollection);
+  const requestCollectionFocus = useStore((s) => s.requestCollectionFocus);
+  // Downloading from Explore is "open this collection": frame it once loaded.
+  const handleDownloadCollection = useCallback(
+    async (collectionId: string) => {
+      const ok = await downloadCollection(collectionId);
+      if (ok) requestCollectionFocus(collectionId);
+      return ok;
+    },
+    [downloadCollection, requestCollectionFocus],
+  );
   const syncCollection = useStore((s) => s.syncCollection);
   const setCollectionVisibility = useStore((s) => s.setCollectionVisibility);
   const deleteCollection = useStore((s) => s.deleteCollection);
@@ -1118,7 +1134,7 @@ const SidebarView: React.FC<SidebarProps> = ({
           downloadingCollectionIds={downloadingCollectionIds}
           collectionEventsById={collectionEventsById}
           onClose={closeSidebarExplore}
-          onDownloadCollection={downloadCollection}
+          onDownloadCollection={handleDownloadCollection}
           onDeleteCollection={handleDeleteCollection}
           onSetCollectionVisibility={setCollectionVisibility}
         />
