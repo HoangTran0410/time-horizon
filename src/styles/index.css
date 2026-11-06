@@ -1988,8 +1988,10 @@ select {
     transition: none;
   }
 
+  /* Only the travel streaks are decorative motion. The zoom rings stay: they
+     are the scale readout for the user's own zoom gesture. */
   .timeline-viewport::after,
-  .warp-overlay {
+  .warp-overlay[data-mode="travel"] {
     display: none;
   }
 

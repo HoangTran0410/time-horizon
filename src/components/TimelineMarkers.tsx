@@ -6,6 +6,7 @@ import {
   useMotionValueEvent,
   useMotionValue,
   animate,
+  useReducedMotion,
 } from "motion/react";
 import { ThemeMode } from "../constants/theme";
 import { TimelineOrientation, WarpOverlayMode } from "../constants/types";
@@ -210,6 +211,9 @@ export const WarpOverlay: React.FC<WarpOverlayProps> = ({
   // leave it perpetually in its first, slowest 16ms; holding the last target
   // and ignoring sub-pixel moves lets one spring actually run to the value.
   const pivotTargetRef = useRef(zoomPivot.get());
+  // Reduced motion keeps the rings (they are a scale readout tied to the
+  // user's own gesture, not decoration) but drops the spring glide.
+  const prefersReducedMotion = useReducedMotion() ?? false;
 
   useMotionValueEvent(zoomPivot, "change", (nextPivot: number) => {
     // Only animate when not in travel mode.
@@ -222,7 +226,7 @@ export const WarpOverlay: React.FC<WarpOverlayProps> = ({
     // it moves with the hand every frame, so the spring above would spend the
     // whole gesture restarting into its slowest milliseconds and the rings
     // would crawl after the fingers from wherever the last gesture left them.
-    if (zoomPivotIsExact) {
+    if (zoomPivotIsExact || prefersReducedMotion) {
       pivot.set(nextPivot);
       return;
     }
@@ -253,6 +257,7 @@ export const WarpOverlay: React.FC<WarpOverlayProps> = ({
     <div
       aria-hidden="true"
       className="warp-overlay pointer-events-none fixed inset-0 z-70 overflow-hidden"
+      data-mode={mode}
       style={{
         opacity: isWarping ? 1 : 0,
         transition:
